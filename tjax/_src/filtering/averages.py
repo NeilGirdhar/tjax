@@ -16,7 +16,7 @@ from .leaky import leaky_integrate
 
 
 @dataclass
-class LeakyAverageState[T: PyTree]:
+class LeakyAverageState[T: PyTree = PyTree]:
     """The state of a `LeakyAverage`.
 
     Args:

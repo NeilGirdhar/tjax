@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import jax
 
@@ -72,7 +72,7 @@ else:
         values = tuple(d[k] for k in keys)
         return values, keys
 
-    def _unflatten_frozendict(keys: object, values: Iterable[object]) -> frozendict:
+    def _unflatten_frozendict(keys: object, values: Iterable[object]) -> frozendict[Any, Any]:
         assert isinstance(keys, tuple)
         return frozendict(zip(keys, values, strict=True))
 
