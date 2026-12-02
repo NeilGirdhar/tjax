@@ -58,6 +58,7 @@ dev = [
   "networkx>=3.4",
   "pyproject-fmt>=2.30",
   "pyrefly>=1",
+  "pyright>=1.1.410",
   "pytest>=9.2",
   "pytest-xdist[psutil]>=3",
   "ruff>=0.17.3",
@@ -131,7 +132,12 @@ lint.pylint.max-args = 8
 lint.preview = true
 
 [tool.pyrefly]
-project-includes = [ "**/*.ipynb", "**/*.py*" ]
+python-version = "3.13"
+project-includes = [ "tests/**/*.py*" ]
+
+[tool.pyright]
+pythonVersion = "3.13"
+include = [ "tests" ]
 
 [tool.pytest]
 addopts = [ "-ra" ]
