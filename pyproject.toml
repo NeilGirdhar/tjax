@@ -59,6 +59,7 @@ dev = [
   "pyproject-fmt>=2.30",
   "pyrefly>=1",
   "pytest>=9.2",
+  "pytest-xdist[psutil]>=3",
   "ruff>=0.17.3",
   "rumdl>=0.3",
   "scipy>=1.15",
