@@ -6,3 +6,7 @@ reflow = true
 
 [global]
 editorconfig = true
+
+[per-file-ignores]
+# A CLAUDE.md that only imports AGENTS.md has no heading.
+"CLAUDE.md" = ["MD041"]
