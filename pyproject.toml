@@ -136,4 +136,6 @@ lint.preview = true
 project-includes = [ "**/*.ipynb", "**/*.py*" ]
 
 [tool.pytest]
+addopts = [ "-ra" ]
+strict = true
 testpaths = [ "tests" ]
