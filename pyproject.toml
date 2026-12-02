@@ -135,5 +135,6 @@ project-includes = [ "**/*.ipynb", "**/*.py*" ]
 
 [tool.pytest]
 addopts = [ "-ra" ]
+filterwarnings = [ "error" ]
 strict = true
 testpaths = [ "tests" ]
