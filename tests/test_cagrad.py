@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -137,10 +139,10 @@ def test_zero_radius_is_the_average_gradient() -> None:
 @pytest.mark.parametrize(
     ("rescale", "divisor"), [("none", 1.0), ("linear", 1.5), ("quadratic", 1.25)]
 )
-def test_rescale(rescale: str, divisor: float) -> None:
+def test_rescale(rescale: Literal["none", "linear", "quadratic"], divisor: float) -> None:
     gradient = _gradient()
     unscaled = _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, rescale="none"))
-    scaled = _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, rescale=rescale))  # ty: ignore[invalid-argument-type]
+    scaled = _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, rescale=rescale))
     assert_tree_allclose(scaled, unscaled / divisor)
 
 

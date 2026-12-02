@@ -44,7 +44,7 @@ def _run(
     params = _params()
     update = jax.jit(lambda tx, g, s: tx.update(g, s, params))
     state = tx.init(params)
-    all_updates = []
+    all_updates: list[Params] = []
     for gradient in gradients:
         updates, state = update(tx, gradient, state)
         all_updates.append(updates)

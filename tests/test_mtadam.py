@@ -55,7 +55,7 @@ def _run(tx: MTAdam[Params], gradients: list[dict[str, Params]]) -> list[Params]
         return tx.update(gradient, state, _params())
 
     state = tx.init(_params())
-    all_updates = []
+    all_updates: list[Params] = []
     for gradient in gradients:
         updates, state = step(tx, gradient, state)
         all_updates.append(updates)
@@ -71,7 +71,7 @@ def _reference_parameter(
     m = {i: np.zeros(shape) for i in loss_ids}
     v = {i: np.zeros(shape) for i in loss_ids}
     n = dict.fromkeys(loss_ids, 1.0)
-    result = []
+    result: list[np.ndarray] = []
     for t, gradient in enumerate(gradients, start=1):
         denominators = []
         for i in loss_ids:
@@ -85,7 +85,9 @@ def _reference_parameter(
             v[i] = b2 * v[i] + (1 - b2) * g * g
             denominators.append(np.sqrt(v[i]) / np.sqrt(1 - b2**t) + eps)
         largest = np.maximum.reduce(denominators)
-        result.append(sum(-LR / (1 - b1**t) * (m[i] / largest) for i in loss_ids))
+        result.append(
+            sum((-LR / (1 - b1**t) * (m[i] / largest) for i in loss_ids), start=np.zeros(shape))
+        )
     return result
 
 

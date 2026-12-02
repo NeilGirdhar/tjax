@@ -65,16 +65,21 @@ def _resolve(path: str) -> Callable[..., Any]:
     return obj
 
 
-WRAPPERS = sorted(
-    (
-        (cls, path)
-        for name in tg.__all__
-        if isinstance(cls := getattr(tg, name), type)
-        and issubclass(cls, OptaxWrapper)
-        and (path := _optax_path(cls)) is not None
-    ),
-    key=lambda pair: pair[0].__name__,
-)
+def _wrappers() -> list[tuple[Wrapper, str]]:
+    """Return each exported optax wrapper with the optax function it calls, sorted by name."""
+    wrappers: list[tuple[Wrapper, str]] = []
+    for name in tg.__all__:
+        cls = getattr(tg, name)
+        if (
+            isinstance(cls, type)
+            and issubclass(cls, OptaxWrapper)
+            and (path := _optax_path(cls)) is not None
+        ):
+            wrappers.append((cls, path))
+    return sorted(wrappers, key=lambda pair: pair[0].__name__)
+
+
+WRAPPERS = _wrappers()
 IDS = [cls.__name__ for cls, _ in WRAPPERS]
 # Wrappers that convert their fields before calling optax, so they are not found automatically.
 COMBINATORS: list[tuple[Wrapper, str]] = [

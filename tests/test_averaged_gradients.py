@@ -106,7 +106,7 @@ def test_works_with_mtadam() -> None:
     state = tx.init(PARAMS)
     for gradient in _alternating(4):
         updates, state = tx.update(gradient, state, PARAMS)
-    assert all_finite(updates)
+        assert all_finite(updates)
 
 
 def test_decay_does_not_recompile() -> None:
