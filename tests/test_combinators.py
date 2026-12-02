@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -14,7 +13,7 @@ import pytest
 from jax import tree
 from jax.typing import ArrayLike
 
-from tjax import JaxArray, PyTree
+from tjax import JaxArray, PyTree, assert_tree_allclose
 from tjax.gradient import (
     SGD,
     Adam,
@@ -114,7 +113,7 @@ def _assert_match(
     extra_args = {} if extra_args is None else extra_args
     tjax_updates, state = _run_tjax(tjax_tx, params, gradients, extra_args)
     optax_updates = _run_optax(optax_tx, params, gradients, extra_args)
-    chex.assert_trees_all_close(tjax_updates, optax_updates, rtol=1e-5, atol=1e-6)
+    assert_tree_allclose(tjax_updates, optax_updates, rtol=1e-5, atol=1e-6)
     return state
 
 

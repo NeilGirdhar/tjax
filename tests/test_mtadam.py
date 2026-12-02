@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -13,7 +12,7 @@ import optax
 import pytest
 from jax import tree
 
-from tjax import JaxArray
+from tjax import JaxArray, all_finite, assert_tree_allclose
 from tjax.gradient import (
     Adam,
     MTAdam,
@@ -104,7 +103,7 @@ def _reference(
 
 def test_matches_reference_implementation() -> None:
     gradients = _gradients()
-    chex.assert_trees_all_close(
+    assert_tree_allclose(
         _run(MTAdam[Params](LR, loss_ids=LOSS_IDS), gradients),
         _reference(gradients, LOSS_IDS),
         rtol=1e-5,
@@ -116,8 +115,8 @@ def test_zero_gradients_match_reference_implementation() -> None:
     for gradient in gradients[:3]:
         gradient["anchor"] = tree.map(jnp.zeros_like, gradient["anchor"])
     updates = _run(MTAdam[Params](LR, loss_ids=LOSS_IDS), gradients)
-    chex.assert_tree_all_finite(updates)
-    chex.assert_trees_all_close(updates, _reference(gradients, LOSS_IDS), rtol=1e-5)
+    assert all_finite(updates)
+    assert_tree_allclose(updates, _reference(gradients, LOSS_IDS), rtol=1e-5)
 
 
 def test_single_loss_is_adam() -> None:
@@ -128,7 +127,7 @@ def test_single_loss_is_adam() -> None:
     for gradient in gradients:
         updates, state = tx.update(gradient["anchor"], state, _params())
         expected.append(updates)
-    chex.assert_trees_all_close(
+    assert_tree_allclose(
         _run(MTAdam[Params](LR, loss_ids=("anchor",)), gradients), expected, rtol=1e-5
     )
 
@@ -137,27 +136,27 @@ def test_rescaling_a_loss_has_no_effect() -> None:
     gradients = _gradients()
     rescaled = [{**g, "large": tree.map(lambda x: 1234.5 * x, g["large"])} for g in gradients]
     tx = MTAdam[Params](LR, loss_ids=LOSS_IDS)
-    chex.assert_trees_all_close(_run(tx, gradients), _run(tx, rescaled), rtol=1e-5)
+    assert_tree_allclose(_run(tx, gradients), _run(tx, rescaled), rtol=1e-5)
 
 
 def test_mapping_order_has_no_effect() -> None:
     gradients = _gradients()
     reordered = [dict(reversed(g.items())) for g in gradients]
     tx = MTAdam[Params](LR, loss_ids=LOSS_IDS)
-    chex.assert_trees_all_close(_run(tx, gradients), _run(tx, reordered))
+    assert_tree_allclose(_run(tx, gradients), _run(tx, reordered))
 
 
 def test_anchor_is_the_first_loss_id() -> None:
     gradients = _gradients()
     other_anchor = ("large", "anchor", "small")
     tx = MTAdam[Params](LR, loss_ids=other_anchor)
-    chex.assert_trees_all_close(_run(tx, gradients), _reference(gradients, other_anchor), rtol=1e-5)
+    assert_tree_allclose(_run(tx, gradients), _reference(gradients, other_anchor), rtol=1e-5)
 
 
 def test_schedule() -> None:
     gradients = _gradients()
     scheduled = _run(MTAdam[Params](Schedule(lambda _: LR), loss_ids=LOSS_IDS), gradients)
-    chex.assert_trees_all_close(scheduled, _run(MTAdam[Params](LR, loss_ids=LOSS_IDS), gradients))
+    assert_tree_allclose(scheduled, _run(MTAdam[Params](LR, loss_ids=LOSS_IDS), gradients))
 
 
 def test_hyperparameters_do_not_recompile() -> None:
@@ -185,7 +184,7 @@ def test_differentiates_with_respect_to_learning_rate() -> None:
         return jnp.asarray(optax.tree.sum(updates))
 
     derivative = jax.grad(total)(jnp.asarray(LR))
-    chex.assert_trees_all_close(derivative, total(jnp.asarray(LR)) / LR, rtol=1e-5)
+    assert_tree_allclose(derivative, total(jnp.asarray(LR)) / LR, rtol=1e-5)
 
 
 def test_update_is_additive() -> None:
@@ -193,7 +192,11 @@ def test_update_is_additive() -> None:
     params = _params()
     tx = MTAdam[Params](LR, loss_ids=LOSS_IDS)
     updates, _ = tx.update(gradients[0], tx.init(params), params)
-    chex.assert_trees_all_equal_shapes(optax.apply_updates(params, updates), params)
+    new_params = optax.apply_updates(params, updates)
+    assert tree.structure(new_params) == tree.structure(params)
+    assert list(map(jnp.shape, tree.leaves(new_params))) == list(
+        map(jnp.shape, tree.leaves(params))
+    )
 
 
 @pytest.mark.parametrize("loss_ids", [(), ("a", "a")], ids=["empty", "duplicate"])

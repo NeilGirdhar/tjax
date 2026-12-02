@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -11,7 +10,7 @@ import pytest
 from jax import tree
 from jax.flatten_util import ravel_pytree
 
-from tjax import JaxArray
+from tjax import JaxArray, all_finite, assert_tree_allclose
 from tjax.gradient import IMTLG, SGD, Adam
 
 Params = dict[str, JaxArray]
@@ -60,7 +59,7 @@ def _reference(gradient: dict[str, Params]) -> np.ndarray:
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_matches_closed_form(seed: int) -> None:
     gradient = _gradient(seed)
-    chex.assert_trees_all_close(_combined(gradient), _reference(gradient), rtol=1e-5)
+    assert_tree_allclose(_combined(gradient), _reference(gradient), rtol=1e-5)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
@@ -69,7 +68,7 @@ def test_projections_onto_each_direction_are_equal(seed: int) -> None:
     g = _flat(gradient)
     directions = g / np.linalg.norm(g, axis=1, keepdims=True)
     projections = directions @ np.asarray(_combined(gradient))
-    chex.assert_trees_all_close(projections, np.full(3, projections[0]), rtol=1e-5)
+    assert_tree_allclose(projections, np.full(3, projections[0]), rtol=1e-5)
 
 
 def test_single_loss_is_the_inner_transformation() -> None:
@@ -79,16 +78,16 @@ def test_single_loss_is_the_inner_transformation() -> None:
     expected, _ = inner.update(gradient["first"], inner.init(params), params)
     tx = IMTLG[Params](inner, loss_ids=("first",))
     updates, _ = tx.update({"first": gradient["first"]}, tx.init(params), params)
-    chex.assert_trees_all_close(updates, expected)
+    assert_tree_allclose(updates, expected)
 
 
 def test_identical_gradients_stay_finite() -> None:
     gradient = _gradient()
     gradient["second"] = gradient["first"]
-    chex.assert_tree_all_finite(_combined(gradient))
+    assert all_finite(_combined(gradient))
 
 
 def test_zero_gradient_stays_finite() -> None:
     gradient = _gradient()
     gradient["third"] = tree.map(jnp.zeros_like, gradient["third"])
-    chex.assert_tree_all_finite(_combined(gradient))
+    assert all_finite(_combined(gradient))

@@ -379,23 +379,6 @@ wheels = [
 ]
 
 [[package]]
-name = "chex"
-version = "0.1.92"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "absl-py" },
-    { name = "jax" },
-    { name = "jaxlib" },
-    { name = "numpy" },
-    { name = "toolz" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/51/71/7b2c28cd5ba2743e7cd4d1262d73cdc83c3dce395f56fd52c0ff50947514/chex-0.1.92.tar.gz", hash = "sha256:fa8beff1124204ae466a6eb13cb91ae3c24322a1c7216946aee93d031e2f1996", size = 91863, upload-time = "2026-06-12T14:28:37.908Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/de/42/5d8282d6dc4cd9971f865eb5cc767d180d1564475826e43150d1ea1dba51/chex-0.1.92-py3-none-any.whl", hash = "sha256:f34989d9bff7954edfab09fba7757e3d62404da34577bff0d253599ec5b4f93d", size = 102275, upload-time = "2026-06-12T14:28:36.579Z" },
-]
-
-[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -2396,7 +2379,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "chex" },
     { name = "jupyter" },
     { name = "lefthook" },
     { name = "matplotlib" },
@@ -2424,7 +2406,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "chex", specifier = ">=0.1.84" },
     { name = "jupyter", specifier = ">=1" },
     { name = "lefthook", specifier = ">=2" },
     { name = "matplotlib", specifier = ">=3.10" },
@@ -2436,17 +2417,8 @@ dev = [
     { name = "rumdl", specifier = ">=0.3" },
     { name = "scipy", specifier = ">=1.15" },
     { name = "taplo", specifier = ">=0.9" },
-    { name = "ty", specifier = ">=1.0" },
+    { name = "ty", specifier = ">=1" },
     { name = "types-networkx", specifier = ">=3.6.1.20260728" },
-]
-
-[[package]]
-name = "toolz"
-version = "1.2.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/31/6f/ae20c212a07aa2d156c787383d8088a5e045ee39628661edb190c97e1659/toolz-1.2.0.tar.gz", hash = "sha256:9667a038e9d6ecba37995e26cb2f59ec6420b6ad8dd9677de59db9b956b08490", size = 55442, upload-time = "2026-10-07T04:16:25.639Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/db/17/4c8beb6c8c4176c6bf143bfd7e1e4dd6719b00ced90738c7ac471b71c1df/toolz-1.2.0-py3-none-any.whl", hash = "sha256:890f820b1cb8152785aaf9386d8707770110809035800985ca65cb24ce1120ef", size = 60789, upload-time = "2026-10-07T04:16:24.173Z" },
 ]
 
 [[package]]

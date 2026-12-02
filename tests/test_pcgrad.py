@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -11,7 +10,7 @@ import pytest
 from jax import tree
 from jax.flatten_util import ravel_pytree
 
-from tjax import JaxArray, KeyArray
+from tjax import JaxArray, KeyArray, all_finite, assert_tree_allclose
 from tjax.gradient import SGD, Adam, PCGrad
 
 Params = dict[str, JaxArray]
@@ -64,7 +63,7 @@ def _reference(gradient: dict[str, Params], key: KeyArray) -> np.ndarray:
 def test_matches_algorithm(seed: int) -> None:
     gradient = _gradient(seed)
     key = jr.key(seed)
-    chex.assert_trees_all_close(_combined(gradient, key), _reference(gradient, key), rtol=1e-5)
+    assert_tree_allclose(_combined(gradient, key), _reference(gradient, key), rtol=1e-5)
 
 
 def test_two_conflicting_gradients() -> None:
@@ -79,14 +78,14 @@ def test_two_conflicting_gradients() -> None:
     updates, _ = tx.update(gradient, tx.init(params), params)
     # first - (first . second) / |second|^2 second = (0.5, 0.5), and second loses its first
     # component to become (0, 1).
-    chex.assert_trees_all_close(-updates["w"], jnp.array([0.5, 1.5]))
+    assert_tree_allclose(-updates["w"], jnp.array([0.5, 1.5]))
 
 
 def test_gradients_that_agree_are_summed() -> None:
     base = tree.map(jnp.ones_like, _params())
     gradient = {"first": base, "second": tree.map(lambda x: 2.0 * x, base)}
     flat = _combined(gradient, jr.key(0))
-    chex.assert_trees_all_close(flat, jnp.full(15, 3.0))
+    assert_tree_allclose(flat, jnp.full(15, 3.0))
 
 
 @pytest.mark.parametrize("seed", range(8))
@@ -98,7 +97,7 @@ def test_a_gradient_is_not_projected_onto_itself(seed: int) -> None:
         "third": {"w": jnp.array([0.3, -1.0])},
     }
     key = jr.key(seed)
-    chex.assert_trees_all_close(_combined(gradient, key), _reference(gradient, key), rtol=1e-5)
+    assert_tree_allclose(_combined(gradient, key), _reference(gradient, key), rtol=1e-5)
 
 
 def test_key_advances() -> None:
@@ -127,10 +126,10 @@ def test_single_loss_is_the_inner_transformation() -> None:
     expected, _ = inner.update(gradient, inner.init(params), params)
     tx = PCGrad[Params](inner, jr.key(0), loss_ids=("first",))
     updates, _ = tx.update({"first": gradient}, tx.init(params), params)
-    chex.assert_trees_all_close(updates, expected)
+    assert_tree_allclose(updates, expected)
 
 
 def test_zero_gradient_stays_finite() -> None:
     gradient = _gradient()
     gradient["third"] = tree.map(jnp.zeros_like, gradient["third"])
-    chex.assert_tree_all_finite(_combined(gradient, jr.key(0)))
+    assert all_finite(_combined(gradient, jr.key(0)))

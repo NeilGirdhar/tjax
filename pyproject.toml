@@ -52,7 +52,6 @@ urls.Source = "https://github.com/NeilGirdhar/tjax"
 
 [dependency-groups]
 dev = [
-  "chex>=0.1.84",
   "jupyter>=1",
   "lefthook>=2",
   "matplotlib>=3.10",

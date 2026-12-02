@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -12,7 +11,7 @@ import numpy as np
 import pytest
 from jax import tree
 
-from tjax import JaxArray, KeyArray
+from tjax import JaxArray, KeyArray, all_finite, assert_tree_allclose
 from tjax.gradient import SGD, Adam, GradVac, PCGrad
 
 Params = dict[str, JaxArray]
@@ -91,7 +90,7 @@ def _reference(
 def test_matches_algorithm_over_several_steps(seed: int) -> None:
     gradients = [_gradient(seed * 100 + step) for step in range(STEPS)]
     key = jr.key(seed)
-    chex.assert_trees_all_close(
+    assert_tree_allclose(
         _run(GradVac[Params](SGD(LR), key, beta=BETA, loss_ids=LOSS_IDS), gradients),
         _reference(gradients, key, BETA),
         rtol=1e-5,
@@ -107,7 +106,7 @@ def test_first_step_is_pcgrad_for_two_losses() -> None:
     expected, _ = pcgrad.update(gradient, pcgrad.init(params), params)
     tx = GradVac[Params](SGD(LR), jr.key(0), loss_ids=tuple(gradient))
     updates, _ = tx.update(gradient, tx.init(params), params)
-    chex.assert_trees_all_close(updates, expected)
+    assert_tree_allclose(updates, expected)
 
 
 @pytest.mark.parametrize("target", [-0.3, 0.2, 0.5, 0.9])
@@ -127,14 +126,14 @@ def test_adjustment_reaches_the_target_similarity(target: float) -> None:
     cosine = jnp.vecdot(adjusted, second) / (
         jnp.linalg.vector_norm(adjusted) * jnp.linalg.vector_norm(second)
     )
-    chex.assert_trees_all_close(cosine, target, rtol=1e-5)
+    assert_tree_allclose(cosine, target, rtol=1e-5)
 
 
 def test_similar_gradients_are_left_alone() -> None:
     base = tree.map(jnp.ones_like, _params())
     gradient = {"first": base, "second": tree.map(lambda x: 2.0 * x, base)}
     (updates,) = _run(GradVac[Params](SGD(LR), jr.key(0), loss_ids=tuple(gradient)), [gradient])
-    chex.assert_trees_all_close(updates, tree.map(lambda x: 3.0 * x, base))
+    assert_tree_allclose(updates, tree.map(lambda x: 3.0 * x, base))
 
 
 def test_similarities_track_each_block_and_pair_separately() -> None:
@@ -145,10 +144,8 @@ def test_similarities_track_each_block_and_pair_separately() -> None:
     params = {"a": jnp.zeros(2), "b": jnp.zeros(2)}
     tx = GradVac[Params](SGD(LR), jr.key(0), beta=0.5, loss_ids=tuple(gradient))
     _, state = tx.update(gradient, tx.init(params), params)
-    chex.assert_trees_all_close(
-        state.statistics.similarities["a"], jnp.array([[0.0, 0.5], [0.5, 0.0]])
-    )
-    chex.assert_trees_all_close(state.statistics.similarities["b"], jnp.zeros((2, 2)))
+    assert_tree_allclose(state.statistics.similarities["a"], jnp.array([[0.0, 0.5], [0.5, 0.0]]))
+    assert_tree_allclose(state.statistics.similarities["b"], jnp.zeros((2, 2)))
 
 
 def test_key_advances() -> None:
@@ -168,16 +165,14 @@ def test_single_loss_is_the_inner_transformation() -> None:
     expected, _ = inner.update(gradient, inner.init(params), params)
     tx = GradVac[Params](inner, jr.key(0), loss_ids=("first",))
     updates, _ = tx.update({"first": gradient}, tx.init(params), params)
-    chex.assert_trees_all_close(updates, expected)
+    assert_tree_allclose(updates, expected)
 
 
 def test_zero_gradient_stays_finite() -> None:
     gradients = [_gradient(step) for step in range(3)]
     for gradient in gradients:
         gradient["third"] = tree.map(jnp.zeros_like, gradient["third"])
-    chex.assert_tree_all_finite(
-        _run(GradVac[Params](SGD(LR), jr.key(0), loss_ids=LOSS_IDS), gradients)
-    )
+    assert all_finite(_run(GradVac[Params](SGD(LR), jr.key(0), loss_ids=LOSS_IDS), gradients))
 
 
 def test_extreme_targets_stay_finite() -> None:
@@ -188,7 +183,7 @@ def test_extreme_targets_stay_finite() -> None:
     similarities = tree.map(jnp.ones_like, state.statistics.similarities)
     statistics = copy.replace(state.statistics, similarities=similarities)
     updates, _ = tx.update(gradient, copy.replace(state, statistics=statistics), params)
-    chex.assert_tree_all_finite(updates)
+    assert all_finite(updates)
 
 
 def test_beta_does_not_recompile() -> None:

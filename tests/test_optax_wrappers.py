@@ -15,7 +15,6 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -24,7 +23,7 @@ import pytest
 from jax import tree
 
 import tjax.gradient as tg
-from tjax import JaxArray, PyTree
+from tjax import JaxArray, PyTree, assert_tree_allclose
 from tjax._src.gradient.transform import OptaxWrapper  # ruff: ignore[import-private-name]
 from tjax.dataclasses import as_shallow_dict
 
@@ -295,7 +294,7 @@ def test_matches_optax_under_jit(cls: Wrapper, path: str, *, optional: bool) -> 
     if optional and cls.__name__ in NO_OPTIONAL:
         pytest.skip("no optional arguments to set")
     tx = _construct(cls, optional=optional)
-    chex.assert_trees_all_close(
+    assert_tree_allclose(
         _run_tjax(tx), _run_optax(cls.__name__, _to_optax(tx, path)), rtol=1e-5, atol=1e-6
     )
 
@@ -350,7 +349,7 @@ def test_static_options_are_found() -> None:
 @pytest.mark.parametrize(("cls", "path", "name", "value"), STATIC_CASES)
 def test_static_option_matches_optax(cls: Wrapper, path: str, name: str, value: object) -> None:
     tx = copy.replace(_construct(cls, optional=False), **{name: value})
-    chex.assert_trees_all_close(
+    assert_tree_allclose(
         _run_tjax(tx), _run_optax(cls.__name__, _to_optax(tx, path)), rtol=1e-5, atol=1e-6
     )
 

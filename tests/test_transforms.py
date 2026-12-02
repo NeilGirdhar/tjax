@@ -3,14 +3,13 @@
 from collections.abc import Callable
 from typing import Any
 
-import chex
 import jax.numpy as jnp
 import numpy as np
 import pytest
 from jax import Array, tree
 from optax import apply_updates
 
-from tjax import RealArray
+from tjax import RealArray, all_finite, assert_tree_allclose
 from tjax.gradient import (
     EMA,
     SGD,
@@ -59,11 +58,12 @@ def test_scalers(constructor: Callable[[], GradientTransformation[Any, Any]]) ->
     transform_fn = variant(scaler.update)
 
     state = init_fn(params)
-    chex.assert_tree_all_finite(state)
+    assert all_finite(state)
 
     updates, state = transform_fn(per_step_updates, state, params)
-    chex.assert_tree_all_finite((params, updates, state))
-    tree.map(lambda *args: chex.assert_equal_shape(args), params, updates)
+    assert all_finite((params, updates, state))
+    assert tree.structure(updates) == tree.structure(params)
+    assert list(map(jnp.shape, tree.leaves(updates))) == list(map(jnp.shape, tree.leaves(params)))
 
 
 def test_add_decayed_weights() -> None:
@@ -92,7 +92,7 @@ def test_add_decayed_weights() -> None:
     transform_fn = variant(tx.update)
     new_updates, _ = transform_fn(updates, state, weights)
     # Assert output as expected.
-    chex.assert_trees_all_close(new_updates, expected_tx_updates)
+    assert_tree_allclose(new_updates, expected_tx_updates)
 
 
 def test_ema() -> None:
@@ -166,12 +166,12 @@ def test_apply_every() -> None:
 
         # Every k steps, check equivalence.
         if i % k == k - 1:
-            chex.assert_trees_all_close(
+            assert_tree_allclose(
                 optax_sgd_apply_every_params, optax_sgd_params, atol=1e-6, rtol=1e-5
             )
         # Otherwise, check update is zero.
         else:
-            chex.assert_trees_all_close(updates_sgd_apply_every, zero_update, atol=0.0, rtol=0.0)
+            assert_tree_allclose(updates_sgd_apply_every, zero_update, atol=0.0, rtol=0.0)
 
 
 def test_scale() -> None:
@@ -189,7 +189,7 @@ def test_scale() -> None:
 
         manual_updates = tree.map(rescale, updates)
         # Check the rescaled updates match.
-        chex.assert_trees_all_close(scaled_updates, manual_updates)
+        assert_tree_allclose(scaled_updates, manual_updates)
 
 
 @pytest.mark.parametrize(
@@ -209,13 +209,11 @@ def test_centralize(inputs: object, outputs: object) -> None:
     centralizer = Centralize[Any]()
     empty_state = centralizer.init(inputs)
     centralized_inputs, _ = centralizer.update(inputs, empty_state, None)
-    chex.assert_trees_all_close(centralized_inputs, outputs)
+    assert_tree_allclose(centralized_inputs, outputs)
 
 
 def test_scale_by_yogi_initial_accumulator_value() -> None:
     yogi = ScaleByYogi[Any](initial_accumulator_value=0.5)
     state = yogi.init(init_params)
-    chex.assert_trees_all_close(state.data.mu, tree.map(jnp.zeros_like, init_params))
-    chex.assert_trees_all_close(
-        state.data.nu, tree.map(lambda x: jnp.full_like(x, 0.5), init_params)
-    )
+    assert_tree_allclose(state.data.mu, tree.map(jnp.zeros_like, init_params))
+    assert_tree_allclose(state.data.nu, tree.map(lambda x: jnp.full_like(x, 0.5), init_params))

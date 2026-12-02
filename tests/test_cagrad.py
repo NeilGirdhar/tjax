@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -12,7 +11,7 @@ from jax import tree
 from jax.flatten_util import ravel_pytree
 from scipy.optimize import minimize
 
-from tjax import JaxArray
+from tjax import JaxArray, all_finite, assert_tree_allclose
 from tjax._src.gradient.cagrad import (  # ruff: ignore[import-private-name]
     conflict_averse_weights,
 )
@@ -80,7 +79,7 @@ def test_matches_authors_code(seed: int, c: float) -> None:
     gradient = _gradient(seed)
     expected = _reference(_flat(gradient), c)
     actual = _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, c=c))
-    chex.assert_trees_all_close(actual, expected, rtol=1e-3, atol=1e-4)
+    assert_tree_allclose(actual, expected, rtol=1e-3, atol=1e-4)
 
 
 @pytest.mark.parametrize("kind", ["random", "scaled", "conflicting", "nearly-parallel"])
@@ -99,7 +98,7 @@ def test_solver_is_as_good_as_slsqp(kind: str, n_losses: int) -> None:
     gram = g @ g.T
     radius = 0.5 * np.sqrt(gram.mean() + 1e-8) + 1e-8
     weights = np.asarray(conflict_averse_weights(jnp.asarray(gram), jnp.asarray(radius)))
-    chex.assert_trees_all_close(weights.sum(), 1.0, rtol=1e-9)
+    assert_tree_allclose(weights.sum(), 1.0, rtol=1e-9)
     assert weights.min() >= 0.0
     ours = _objective(weights, gram, radius)
     theirs = _objective(_slsqp_weights(gram, radius), gram, radius)
@@ -114,7 +113,7 @@ def test_direction_stays_in_the_ball_around_the_average() -> None:
     direction = np.asarray(
         _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, c=c, rescale="none"))
     )
-    chex.assert_trees_all_close(
+    assert_tree_allclose(
         np.linalg.norm(direction - average), c * np.linalg.norm(average), rtol=1e-4
     )
 
@@ -132,7 +131,7 @@ def test_improves_the_worst_loss(seed: int) -> None:
 def test_zero_radius_is_the_average_gradient() -> None:
     gradient = _gradient()
     direction = _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, c=0.0))
-    chex.assert_trees_all_close(direction, _flat(gradient).mean(axis=0), rtol=1e-4, atol=1e-5)
+    assert_tree_allclose(direction, _flat(gradient).mean(axis=0), rtol=1e-4, atol=1e-5)
 
 
 @pytest.mark.parametrize(
@@ -142,18 +141,18 @@ def test_rescale(rescale: str, divisor: float) -> None:
     gradient = _gradient()
     unscaled = _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, rescale="none"))
     scaled = _combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS, rescale=rescale))  # ty: ignore[invalid-argument-type]
-    chex.assert_trees_all_close(scaled, unscaled / divisor)
+    assert_tree_allclose(scaled, unscaled / divisor)
 
 
 def test_zero_gradients_stay_finite() -> None:
     gradient = tree.map(jnp.zeros_like, _gradient())
-    chex.assert_tree_all_finite(_combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS)))
+    assert all_finite(_combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS)))
 
 
 def test_one_zero_gradient_stays_finite() -> None:
     gradient = _gradient()
     gradient["third"] = tree.map(jnp.zeros_like, gradient["third"])
-    chex.assert_tree_all_finite(_combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS)))
+    assert all_finite(_combined(gradient, CAGrad[Params](SGD(LR), loss_ids=LOSS_IDS)))
 
 
 def test_c_does_not_recompile() -> None:
@@ -180,4 +179,4 @@ def test_parallel_gradients_stay_finite_in_single_precision(scale: float, factor
     params = {"w": jnp.zeros(5, jnp.float32)}
     tx = CAGrad[Params](SGD(LR), loss_ids=tuple(gradient))
     updates, _ = tx.update(gradient, tx.init(params), params)
-    chex.assert_tree_all_finite(updates)
+    assert all_finite(updates)

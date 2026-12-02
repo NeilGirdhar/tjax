@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -10,7 +9,7 @@ import numpy as np
 import pytest
 from jax import tree
 
-from tjax import JaxArray
+from tjax import JaxArray, all_finite, assert_tree_allclose
 from tjax.gradient import (
     IMTLG,
     SGD,
@@ -59,7 +58,7 @@ def test_inner_transformation_receives_the_averages(decay: float) -> None:
     for gradient, expected in zip(gradients, _reference(gradients, decay), strict=True):
         _, state = tx.update(gradient, state, PARAMS)
         for loss_id in LOSS_IDS:
-            chex.assert_trees_all_close(state.averages[loss_id]["w"], expected[loss_id])
+            assert_tree_allclose(state.averages[loss_id]["w"], expected[loss_id])
 
 
 def test_zero_decay_is_the_inner_transformation() -> None:
@@ -68,13 +67,13 @@ def test_zero_decay_is_the_inner_transformation() -> None:
     expected, _ = inner.update(gradient, inner.init(PARAMS), PARAMS)
     tx = AveragedGradients[Params].create_from(inner, decay=0.0)
     updates, _ = tx.update(gradient, tx.init(PARAMS), PARAMS)
-    chex.assert_trees_all_close(updates, expected)
+    assert_tree_allclose(updates, expected)
 
 
 def test_average_is_zero_until_a_loss_arrives() -> None:
     tx = AveragedGradients[Params].create_from(PCGrad(SGD(LR), jr.key(0), loss_ids=LOSS_IDS))
     _, state = tx.update(_alternating(1)[0], tx.init(PARAMS), PARAMS)
-    chex.assert_trees_all_close(state.averages["b"]["w"], ZERO)
+    assert_tree_allclose(state.averages["b"]["w"], ZERO)
     assert jnp.any(state.averages["a"]["w"] != 0.0)
 
 
@@ -83,7 +82,7 @@ def test_imtlg_updates_once_every_loss_has_arrived() -> None:
     state = tx.init(PARAMS)
     first, *rest = _alternating(4)
     updates, state = tx.update(first, state, PARAMS)
-    chex.assert_trees_all_close(updates["w"], ZERO, atol=1e-6)
+    assert_tree_allclose(updates["w"], ZERO, atol=1e-6)
     for gradient in rest:
         updates, state = tx.update(gradient, state, PARAMS)
     assert jnp.linalg.vector_norm(updates["w"]) > 0.0
@@ -99,7 +98,7 @@ def test_gradvac_learns_similarity_from_losses_that_never_coincide() -> None:
     for gradient in _alternating(400):
         _, state = update(tx, gradient, state)
     similarity = state.inner_state.statistics.similarities["w"][0, 1]
-    chex.assert_trees_all_close(similarity, cosine, rtol=0.1)
+    assert_tree_allclose(similarity, cosine, rtol=0.1)
 
 
 def test_works_with_mtadam() -> None:
@@ -107,7 +106,7 @@ def test_works_with_mtadam() -> None:
     state = tx.init(PARAMS)
     for gradient in _alternating(4):
         updates, state = tx.update(gradient, state, PARAMS)
-    chex.assert_tree_all_finite(updates)
+    assert all_finite(updates)
 
 
 def test_decay_does_not_recompile() -> None:

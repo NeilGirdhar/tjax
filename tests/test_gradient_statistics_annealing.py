@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -10,7 +9,7 @@ import numpy as np
 import pytest
 from jax import tree
 
-from tjax import JaxArray
+from tjax import JaxArray, all_finite, assert_tree_allclose
 from tjax.gradient import SGD, Adam, GradientStatisticsAnnealing
 
 Params = dict[str, JaxArray]
@@ -85,7 +84,7 @@ def _reference(gradients: list[dict[str, Params]], alpha: float) -> list[dict[st
 def test_matches_the_algorithm(alpha: float) -> None:
     gradients = _gradients()
     tx = GradientStatisticsAnnealing[Params](SGD(LR), alpha=alpha, loss_ids=LOSS_IDS)
-    chex.assert_trees_all_close(_run(tx, gradients), _reference(gradients, alpha), rtol=1e-5)
+    assert_tree_allclose(_run(tx, gradients), _reference(gradients, alpha), rtol=1e-5)
 
 
 def test_single_loss_is_the_inner_transformation() -> None:
@@ -97,7 +96,7 @@ def test_single_loss_is_the_inner_transformation() -> None:
         updates, state = inner.update(gradient["residual"], state, _params())
         expected.append(updates)
     tx = GradientStatisticsAnnealing[Params](inner, loss_ids=("residual",))
-    chex.assert_trees_all_close(_run(tx, gradients), expected)
+    assert_tree_allclose(_run(tx, gradients), expected)
 
 
 def test_zero_gradient_keeps_its_weight() -> None:
@@ -106,7 +105,7 @@ def test_zero_gradient_keeps_its_weight() -> None:
     tx = GradientStatisticsAnnealing[Params](SGD(LR), loss_ids=LOSS_IDS)
     params = _params()
     updates, state = tx.update(gradient, tx.init(params), params)
-    chex.assert_tree_all_finite(updates)
+    assert all_finite(updates)
     assert float(state.statistics[0]) == 1.0
 
 

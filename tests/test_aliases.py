@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, cast, override
 
-import chex
 import jax
 import jax.numpy as jnp
 import jax.random as jr
@@ -11,6 +10,7 @@ import optax
 import pytest
 from jax import tree
 
+from tjax import all_finite, assert_tree_allclose
 from tjax.dataclasses import dataclass
 from tjax.gradient import (
     DPSGD,
@@ -110,7 +110,7 @@ def test_aliases_smoke(
     state = tx.init(params)
     updates, new_state = tx.update(gradient, state, params)
 
-    chex.assert_tree_all_finite(updates)
+    assert all_finite(updates)
     assert type(new_state) is type(state)
     assert tree.structure(updates) == tree.structure(gradient)
 
@@ -126,7 +126,7 @@ def test_aliases_jit(
         return updates
 
     updates = step(constructor(), _gradient(), _params())
-    chex.assert_tree_all_finite(updates)
+    assert all_finite(updates)
 
 
 def _mask(params: Params) -> dict[str, bool]:
@@ -147,8 +147,8 @@ def test_mask_jit(constructor: Callable[..., Any], mask: object) -> None:
     masked = step(constructor(1e-2, weight_decay=1e2, mask=mask), gradient, params)
     unmasked = step(constructor(1e-2, weight_decay=1e2, mask=False), gradient, params)
     decayed = step(constructor(1e-2, weight_decay=1e2), gradient, params)
-    chex.assert_trees_all_close(masked["w"], decayed["w"])
-    chex.assert_trees_all_close(masked["b"], unmasked["b"])
+    assert_tree_allclose(masked["w"], decayed["w"])
+    assert_tree_allclose(masked["b"], unmasked["b"])
 
 
 def test_lbfgs_init() -> None:
@@ -234,7 +234,7 @@ def test_chain_forwards_extra_args(transforms: list[GradientTransformation[Any, 
 def test_chain_update_without_parameters() -> None:
     tx = ChainedGradientTransformation[Params]([Scale[Params](2.0)])
     updates, _ = tx.update(_gradient(), tx.init(_params()))
-    chex.assert_trees_all_close(updates, tree.map(lambda x: 2.0 * x, _gradient()))
+    assert_tree_allclose(updates, tree.map(lambda x: 2.0 * x, _gradient()))
 
 
 def test_linesearch_hyperparameters_do_not_recompile() -> None:
@@ -313,10 +313,10 @@ def _update_with_value(
 )
 def test_every_transformation_accepts_extra_args(tx: GradientTransformation[Any, Params]) -> None:
     updates = _update_with_value(tx, tx.init(_params()), jnp.asarray(2.0))
-    chex.assert_tree_all_finite(updates)
+    assert all_finite(updates)
 
 
 def test_extra_args_reach_diag_hessian_update() -> None:
     tx = _ValueScaledDescent()
     updates = _update_with_value(tx, tx.init(_params()), jnp.asarray(2.0))
-    chex.assert_trees_all_close(updates, tree.map(lambda g: 2.0 * g, _gradient()))
+    assert_tree_allclose(updates, tree.map(lambda g: 2.0 * g, _gradient()))
