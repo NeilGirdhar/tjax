@@ -8,7 +8,7 @@ from rich.tree import Tree
 from tjax._src.display.display_generic import _verify, display_class, display_generic
 
 
-def graph_arrow(directed: bool) -> str:  # ruff:ignore[boolean-type-hint-positional-argument]
+def graph_arrow(directed: bool) -> str:  # ruff:ignore[boolean-annotated-positional-parameter]
     return "⟶" if directed else "↔"
 
 

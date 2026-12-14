@@ -65,14 +65,14 @@ if sys.version_info >= (3, 14):
         kw_only: bool | _MISSING_TYPE = ...,
         doc: str | None = None,
     ) -> Any: ...  # ruff:ignore[any-type]
-    def field(  # ruff:ignore[too-many-arguments]
+    def field(  # ruff:ignore[too-many-parameters]
         *,
         static: bool = False,
         default: Any = dataclasses.MISSING,
         default_factory: Any = dataclasses.MISSING,
         init: bool = True,
-        repr: bool = True,  # ruff:ignore[builtin-argument-shadowing]
-        hash: bool | None = None,  # ruff:ignore[builtin-argument-shadowing]
+        repr: bool = True,  # ruff:ignore[builtin-parameter-shadowing]
+        hash: bool | None = None,  # ruff:ignore[builtin-parameter-shadowing]
         compare: bool = True,
         metadata: Mapping[str, Any] | None = None,
         kw_only: Any = dataclasses.MISSING,
@@ -147,14 +147,14 @@ else:
         metadata: Mapping[Any, Any] | None = None,
         kw_only: bool | _MISSING_TYPE = ...,
     ) -> Any: ...  # ruff:ignore[any-type]
-    def field(  # ruff:ignore[too-many-arguments]
+    def field(  # ruff:ignore[too-many-parameters]
         *,
         static: bool = False,
         default: Any = dataclasses.MISSING,
         default_factory: Any = dataclasses.MISSING,
         init: bool = True,
-        repr: bool = True,  # ruff:ignore[builtin-argument-shadowing]
-        hash: bool | None = None,  # ruff:ignore[builtin-argument-shadowing]
+        repr: bool = True,  # ruff:ignore[builtin-parameter-shadowing]
+        hash: bool | None = None,  # ruff:ignore[builtin-parameter-shadowing]
         compare: bool = True,
         metadata: Mapping[str, Any] | None = None,
         kw_only: Any = dataclasses.MISSING,
