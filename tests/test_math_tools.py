@@ -27,6 +27,17 @@ from tjax import (
 )
 
 
+# scipy-stubs types Python scalar arguments with optype's Just protocols, such as JustFloat, which
+# ty does not recognize, so these helpers pass NumPy scalars instead. Once ty supports these
+# protocols, call scipy.special directly and drop the np.float64 conversions below.
+def _ive(v: float, x: float) -> np.float64:
+    return sc.ive(np.float64(v), np.float64(x))
+
+
+def _loggamma(z: complex) -> np.complex128:
+    return sc.loggamma(np.complex128(z))
+
+
 @pytest.mark.parametrize(
     ("x", "axis", "result"),
     [
@@ -118,7 +129,7 @@ def test_outer_products() -> None:
     [(0.0, 0.1), (0.5, 2.0), (2.3, 3.0), (10.0, 5.0)],
 )
 def test_bessel_iv_ratio_value(v: float, x: float) -> None:
-    expected = sc.ive(v, x) / sc.ive(v - 1.0, x)
+    expected = _ive(v, x) / _ive(v - 1.0, x)
     assert_allclose(bessel_iv_ratio(jnp.asarray(v), jnp.asarray(x)), expected, rtol=1e-6)
 
 
@@ -129,12 +140,10 @@ def test_bessel_iv_ratio_value(v: float, x: float) -> None:
 def test_bessel_iv_ratio_derivatives(v: float, x: float) -> None:
     step = 1e-4
     expected_dv = (
-        sc.ive(v + step, x) / sc.ive(v + step - 1.0, x)
-        - sc.ive(v - step, x) / sc.ive(v - step - 1.0, x)
+        _ive(v + step, x) / _ive(v + step - 1.0, x) - _ive(v - step, x) / _ive(v - step - 1.0, x)
     ) / (2.0 * step)
     expected_dx = (
-        sc.ive(v, x + step) / sc.ive(v - 1.0, x + step)
-        - sc.ive(v, x - step) / sc.ive(v - 1.0, x - step)
+        _ive(v, x + step) / _ive(v - 1.0, x + step) - _ive(v, x - step) / _ive(v - 1.0, x - step)
     ) / (2.0 * step)
     actual_dv, actual_dx = jax.jacfwd(bessel_iv_ratio, argnums=(0, 1))(
         jnp.asarray(v), jnp.asarray(x)
@@ -148,7 +157,7 @@ def test_bessel_iv_ratio_derivatives(v: float, x: float) -> None:
     [(0.0, 0.1), (0.5, 2.0), (2.3, 1.5)],
 )
 def test_log_bessel_ive_value(v: float, x: float) -> None:
-    expected = math.log(sc.ive(v, x))
+    expected = math.log(_ive(v, x))
     assert_allclose(log_bessel_ive(jnp.asarray(v), jnp.asarray(x)), expected, rtol=1e-6)
 
 
@@ -158,8 +167,8 @@ def test_log_bessel_ive_value(v: float, x: float) -> None:
 )
 def test_log_bessel_ive_derivatives(v: float, x: float) -> None:
     step = 1e-4
-    expected_dv = (math.log(sc.ive(v + step, x)) - math.log(sc.ive(v - step, x))) / (2.0 * step)
-    expected_dx = (math.log(sc.ive(v, x + step)) - math.log(sc.ive(v, x - step))) / (2.0 * step)
+    expected_dv = (math.log(_ive(v + step, x)) - math.log(_ive(v - step, x))) / (2.0 * step)
+    expected_dx = (math.log(_ive(v, x + step)) - math.log(_ive(v, x - step))) / (2.0 * step)
     actual_dv, actual_dx = jax.jacfwd(log_bessel_ive, argnums=(0, 1))(
         jnp.asarray(v), jnp.asarray(x)
     )
@@ -172,7 +181,7 @@ def test_log_bessel_ive_derivatives(v: float, x: float) -> None:
     [(2.5, 3.7), (0.5, 1.5), (1.5, 1.0e6)],
 )
 def test_complex_betaln_real(a: float, b: float) -> None:
-    expected = sc.betaln(a, b)
+    expected = sc.betaln(np.float64(a), np.float64(b))
     assert_allclose(complex_betaln(jnp.asarray(a), jnp.asarray(b)), expected, rtol=1e-10)
 
 
@@ -185,7 +194,7 @@ def test_complex_betaln_real(a: float, b: float) -> None:
     ],
 )
 def test_complex_betaln_small(a: complex, b: complex) -> None:
-    expected = sc.loggamma(a) + sc.loggamma(b) - sc.loggamma(a + b)
+    expected = _loggamma(a) + _loggamma(b) - _loggamma(a + b)
     actual = complex_betaln(jnp.asarray(a), jnp.asarray(b))
     assert_allclose(actual, expected, rtol=1e-12)
 
@@ -200,7 +209,7 @@ def test_complex_betaln_small(a: complex, b: complex) -> None:
 )
 def test_complex_betaln_large_b(a: complex, b: complex) -> None:
     # scipy's 3-term reference loses ~log10(|b|) digits; loosen tolerance accordingly.
-    expected = sc.loggamma(a) + sc.loggamma(b) - sc.loggamma(a + b)
+    expected = _loggamma(a) + _loggamma(b) - _loggamma(a + b)
     actual = complex_betaln(jnp.asarray(a), jnp.asarray(b))
     assert_allclose(actual, expected, rtol=1e-8)
 
@@ -220,13 +229,13 @@ def test_complex_betaln_symmetric(a: complex, b: complex) -> None:
 
 @pytest.mark.parametrize("a", [2.5, 0.5, 10.0, -2.5, -0.3])
 def test_complex_gammaln_real(a: float) -> None:
-    expected = sc.gammaln(a)
+    expected = sc.gammaln(np.float64(a))
     assert_allclose(complex_gammaln(jnp.asarray(a)), expected, rtol=1e-12)
 
 
 @pytest.mark.parametrize("a", [2.5 + 1.0j, 0.5 - 0.3j, 50.0 + 10.0j, 1000.0 + 200.0j])
 def test_complex_gammaln_complex(a: complex) -> None:
-    expected = sc.loggamma(a)
+    expected = _loggamma(a)
     assert_allclose(complex_gammaln(jnp.asarray(a)), expected, rtol=1e-12)
 
 
@@ -246,7 +255,7 @@ def test_complex_logdet_complex_preserves_phase() -> None:
 
 @pytest.mark.parametrize(("a", "d"), [(5.0, 3), (10.0, 5), (2.5, 2), (1.5, 1)])
 def test_complex_multigammaln_real(a: float, d: int) -> None:
-    expected = sc.multigammaln(a, d)  # type: ignore
+    expected = sc.multigammaln(a, d)
     assert_allclose(complex_multigammaln(jnp.asarray(a), d), expected, rtol=1e-12)
 
 
@@ -260,6 +269,6 @@ def test_complex_multigammaln_real(a: float, d: int) -> None:
     ],
 )
 def test_complex_multigammaln_complex(a: complex, d: int) -> None:
-    expected = (d * (d - 1) / 4) * math.log(math.pi) + sum(sc.loggamma(a - i / 2) for i in range(d))
+    expected = (d * (d - 1) / 4) * math.log(math.pi) + sum(_loggamma(a - i / 2) for i in range(d))
     actual = complex_multigammaln(jnp.asarray(a), d)
     assert_allclose(actual, expected, rtol=1e-12)
